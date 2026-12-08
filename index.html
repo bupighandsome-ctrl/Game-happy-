@@ -1,0 +1,310 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEON ARCADE</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #070711;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+header {
+  padding: 24px 10px 12px;
+}
+h1 {
+  color: #00eaff;
+  font-size: 32px;
+  text-shadow: 0 0 15px #00eaff;
+  margin: 5px;
+}
+header p { color: #aaa; }
+.panel {
+  width: min(94%, 430px);
+  margin: 12px auto;
+  padding: 14px;
+  border: 1px solid #29295a;
+  border-radius: 16px;
+  background: #101020;
+  box-shadow: 0 0 20px #15155a;
+}
+.stats {
+  display: flex;
+  justify-content: space-around;
+  color: #00eaff;
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+canvas {
+  width: 100%;
+  display: block;
+  background: #080817;
+  border: 2px solid #673bff;
+  border-radius: 10px;
+  touch-action: none;
+}
+button {
+  border: 1px solid #00eaff;
+  background: #101c35;
+  color: white;
+  padding: 13px 20px;
+  border-radius: 10px;
+  font-weight: bold;
+  font-size: 16px;
+  cursor: pointer;
+}
+button:active {
+  background: #00aabb;
+}
+#start {
+  width: 100%;
+  margin-top: 12px;
+  background: #642cff;
+  border-color: #a78bfa;
+}
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 35px;
+  margin-top: 15px;
+}
+.controls button {
+  width: 110px;
+  font-size: 24px;
+  touch-action: none;
+}
+#message {
+  color: #ff55d9;
+  min-height: 22px;
+  margin: 8px;
+}
+footer {
+  color: #666;
+  padding: 15px;
+  font-size: 12px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>NEON ARCADE</h1>
+  <p>ENTER THE GAME WORLD</p>
+</header>
+
+<div class="panel">
+  <div class="stats">
+    <span>⭐ SCORE: <span id="score">0</span></span>
+    <span>🏆 BEST: <span id="best">0</span></span>
+  </div>
+
+  <canvas id="game" width="360" height="560"></canvas>
+
+  <div id="message">Sẵn sàng chiến đấu?</div>
+  <button id="start">▶ BẮT ĐẦU GAME</button>
+
+  <div class="controls">
+    <button id="left">◀</button>
+    <button id="right">▶</button>
+  </div>
+  <p style="color:#888;font-size:12px">
+    Dùng nút trái/phải hoặc phím mũi tên để né.
+  </p>
+</div>
+
+<footer>© 2026 NEON ARCADE | ALL RIGHTS RESERVED</footer>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const scoreText = document.getElementById("score");
+const bestText = document.getElementById("best");
+const message = document.getElementById("message");
+const startBtn = document.getElementById("start");
+
+let best = 0;
+try {
+  best = Number(localStorage.getItem("neonBest")) || 0;
+} catch(e) {}
+bestText.textContent = best;
+
+let player = {x:165, y:490, w:30, h:30};
+let blocks = [];
+let score = 0;
+let speed = 3;
+let spawnTimer = 0;
+let lastTime = 0;
+let running = false;
+let gameOver = false;
+let keys = {left:false,right:false};
+let stars = Array.from({length:55}, () => ({
+  x:Math.random()*360,
+  y:Math.random()*560,
+  s:Math.random()*2+1
+}));
+
+function drawBackground() {
+  ctx.fillStyle = "#080817";
+  ctx.fillRect(0,0,360,560);
+
+  ctx.fillStyle = "#5555aa";
+  stars.forEach(s => {
+    ctx.fillRect(s.x,s.y,s.s,s.s);
+  });
+}
+
+function drawPlayer() {
+  ctx.save();
+  ctx.shadowColor = "#00eaff";
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = "#00eaff";
+  ctx.beginPath();
+  ctx.moveTo(player.x+15,player.y);
+  ctx.lineTo(player.x+30,player.y+30);
+  ctx.lineTo(player.x,player.y+30);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBlocks() {
+  blocks.forEach(b => {
+    ctx.save();
+    ctx.shadowColor = "#ff35cb";
+    ctx.shadowBlur = 15;
+    ctx.fillStyle = "#ff35cb";
+    ctx.fillRect(b.x,b.y,b.w,b.h);
+    ctx.restore();
+  });
+}
+
+function draw() {
+  drawBackground();
+  drawBlocks();
+  drawPlayer();
+}
+
+function startGame() {
+  player.x = 165;
+  blocks = [];
+  score = 0;
+  speed = 3;
+  spawnTimer = 0;
+  running = true;
+  gameOver = false;
+  lastTime = 0;
+  keys.left = false;
+  keys.right = false;
+  scoreText.textContent = 0;
+  message.textContent = "Né các khối màu hồng!";
+  startBtn.textContent = "↻ CHƠI LẠI";
+  requestAnimationFrame(loop);
+}
+
+function endGame() {
+  running = false;
+  gameOver = true;
+  keys.left = false;
+  keys.right = false;
+
+  if (score > best) {
+    best = score;
+    bestText.textContent = best;
+    try {
+      localStorage.setItem("neonBest", best);
+    } catch(e) {}
+  }
+
+  message.textContent = "GAME OVER! Điểm: " + score;
+  startBtn.textContent = "↻ CHƠI LẠI";
+  draw();
+}
+
+function loop(time) {
+  if (!running) return;
+
+  const dt = Math.min((time-lastTime)/16.67 || 1, 2);
+  lastTime = time;
+
+  if (keys.left) player.x -= 5*dt;
+  if (keys.right) player.x += 5*dt;
+
+  player.x = Math.max(0,Math.min(330,player.x));
+
+  spawnTimer += dt;
+  if (spawnTimer > Math.max(18,48-score/3)) {
+    blocks.push({
+      x:Math.random()*320,
+      y:-30,
+      w:25+Math.random()*20,
+      h:25+Math.random()*20
+    });
+    spawnTimer = 0;
+  }
+
+  speed = 3 + score/120;
+
+  blocks.forEach(b => {
+    b.y += speed*dt;
+  });
+
+  blocks = blocks.filter(b => b.y < 580);
+
+  for (const b of blocks) {
+    if (
+      player.x < b.x+b.w &&
+      player.x+player.w > b.x &&
+      player.y < b.y+b.h &&
+      player.y+player.h > b.y
+    ) {
+      endGame();
+      return;
+    }
+  }
+
+  score += dt*0.15;
+  scoreText.textContent = Math.floor(score);
+
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function holdButton(id, direction) {
+  const btn = document.getElementById(id);
+  btn.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    keys[direction] = true;
+  });
+  ["pointerup","pointercancel","pointerleave"].forEach(event => {
+    btn.addEventListener(event, () => keys[direction] = false);
+  });
+}
+
+holdButton("left","left");
+holdButton("right","right");
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" || e.key === "a")
+    keys.left = true;
+  if (e.key === "ArrowRight" || e.key === "d")
+    keys.right = true;
+});
+
+document.addEventListener("keyup", e => {
+  if (e.key === "ArrowLeft" || e.key === "a")
+    keys.left = false;
+  if (e.key === "ArrowRight" || e.key === "d")
+    keys.right = false;
+});
+
+startBtn.addEventListener("click", startGame);
+
+draw();
+</script>
+</body>
+</html>
